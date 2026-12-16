@@ -1,0 +1,1 @@
+@tailwind base;@tailwind components;@tailwind utilities;.custom-scrollbar::-webkit-scrollbar{width:8px}.custom-scrollbar::-webkit-scrollbar-track{background:#e2f2f2;border-radius:10px}.custom-scrollbar::-webkit-scrollbar-thumb{background:#9ad3d4;border-radius:10px}.custom-scrollbar::-webkit-scrollbar-thumb:hover{background:#5dbfc0}
