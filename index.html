@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-AU">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -15,8 +15,8 @@
             colors: {
               primary: '#007582',
               'primary-dark': '#005C68',
-              secondary: '#00A5A5',
-              'secondary-dark': '#008A8A',
+              secondary: '#007575',
+              'secondary-dark': '#005C5C',
               accent: '#5DBFC0',
               light: '#9AD3D4',
               lighter: '#C8E6E6',
@@ -31,32 +31,9 @@
       }
     </script>
     <link rel="stylesheet" href="./index.css" />
-    <!-- Load Babel -->
-    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-    <!--
-      Load React and React DOM via Import Maps.
-      This tells the browser how to handle "import 'react'" statements in the code.
-    -->
-    <script type="importmap">
-{
-  "imports": {
-    "react": "https://esm.sh/react@18.2.0",
-    "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
-    "react/": "https://esm.sh/react@18.2.0/",
-    "react-dom/": "https://esm.sh/react-dom@18.2.0/"
-  }
-}
-</script>
 </head>
   <body class="font-sans">
     <div id="root"></div>
-    <!--
-      Load the main application script.
-      - type="text/babel": Tells the Babel script to transpile this file.
-      - data-presets="react,typescript": Tells Babel to use the presets for understanding React (JSX) and TypeScript.
-      - data-type="module": Tells Babel that the script is an ES module, which allows it to handle "import" statements correctly.
-      - src="./index.tsx": The entry point of the application.
-    -->
-    <script type="text/babel" data-presets="react,typescript" data-type="module" src="./index.tsx"></script>
+    <script type="module" src="./index.tsx"></script>
   </body>
 </html>

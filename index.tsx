@@ -119,6 +119,8 @@ const translations = {
     // Login page translations
     welcome: "Welcome Back!",
     loginPrompt: "Please sign in to continue.",
+    prototypeNotice: "Prototype only, not an official council service. All readers, books, challenges and events are sample data and nothing is saved.",
+    demoLogin: "Demo login: demo@example.com / password123",
     email: "Email Address",
     password: "Password",
     login: "Login",
@@ -214,6 +216,8 @@ const translations = {
     // Login page translations
     welcome: "欢迎回来！",
     loginPrompt: "请登录以继续。",
+    prototypeNotice: "仅为原型，并非市政府官方服务。所有读者、图书、挑战和活动均为示例数据，不会保存任何内容。",
+    demoLogin: "演示账号：demo@example.com / password123",
     email: "电子邮件地址",
     password: "密码",
     login: "登录",
@@ -348,10 +352,15 @@ const AppProvider = (props) => {
   const [isStartReadingFlowActive, setIsStartReadingFlowActive] = useState(false);
 
   const t = translations[language];
+
+  // Tell browsers and screen readers which language the page is in (WCAG 3.1.1)
+  useEffect(() => {
+    document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en-AU';
+  }, [language]);
   
   const login = (email, password) => {
     // This is a mock login. In a real app, you'd make an API call.
-    if (email.toLowerCase() === 'family@georgesriver.nsw.gov.au' && password === 'password123') {
+    if (email.toLowerCase() === 'demo@example.com' && password === 'password123') {
         setIsAuthenticated(true);
         return true;
     }
@@ -556,12 +565,18 @@ const Header = () => {
       <div className="flex gap-2 shrink-0">
         <button
           onClick={() => setLanguage('en')}
+          aria-pressed={language === 'en'}
+          aria-label="English"
+          lang="en"
           className={`px-3 py-1 text-sm font-sans font-semibold rounded-full transition-colors ${language === 'en' ? 'bg-white text-primary-dark' : 'bg-primary text-white hover:bg-secondary'}`}
         >
           EN
         </button>
         <button
           onClick={() => setLanguage('zh')}
+          aria-pressed={language === 'zh'}
+          aria-label="中文"
+          lang="zh-CN"
           className={`px-3 py-1 text-sm font-sans font-semibold rounded-full transition-colors ${language === 'zh' ? 'bg-white text-primary-dark' : 'bg-primary text-white hover:bg-secondary'}`}
         >
           CH
@@ -738,7 +753,7 @@ const ChallengeCard = ({ challenge, isJoined = false, onManage = () => {}, showJ
             onClick={onManage}
             className={`w-full font-sans font-bold py-2 rounded-lg transition-colors ${
                 isJoined 
-                ? 'bg-lighter text-primary hover:bg-light' 
+                ? 'bg-lighter text-primary-dark hover:bg-light' 
                 : 'bg-secondary text-white hover:bg-secondary-dark'
             }`}
         >
@@ -760,8 +775,21 @@ const EventCard = (props) => {
   );
 };
 
+// Close a dialog with the Escape key (WCAG 2.1.2)
+const useEscapeKey = (active, onEscape) => {
+  useEffect(() => {
+    if (!active) return;
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') onEscape();
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [active, onEscape]);
+};
+
 const AddReaderModal = () => {
     const { isAddReaderModalOpen, setIsAddReaderModalOpen, addReader, t } = useAppContext();
+    useEscapeKey(isAddReaderModalOpen, () => setIsAddReaderModalOpen(false));
     const [name, setName] = useState('');
     const [selectedAvatar, setSelectedAvatar] = useState('😀');
     const [ageRange, setAgeRange] = useState<'kids' | 'teens' | 'adults'>('kids');
@@ -833,7 +861,7 @@ const AddReaderModal = () => {
                     </div>
 
                     <div className="mt-6 flex justify-end gap-3">
-                        <button type="button" onClick={() => setIsAddReaderModalOpen(false)} className="px-4 py-2 bg-lighter text-primary rounded-md font-sans font-semibold hover:bg-light">{t.cancel}</button>
+                        <button type="button" onClick={() => setIsAddReaderModalOpen(false)} className="px-4 py-2 bg-lighter text-primary-dark rounded-md font-sans font-semibold hover:bg-light">{t.cancel}</button>
                         <button type="submit" className="px-4 py-2 bg-primary text-white rounded-md font-sans font-semibold hover:bg-primary-dark">{t.save}</button>
                     </div>
                 </form>
@@ -844,6 +872,7 @@ const AddReaderModal = () => {
 
 const ExplorerScannerModal = () => {
     const { isExplorerScannerModalOpen, setIsExplorerScannerModalOpen, collectStamp, libraries, t } = useAppContext();
+    useEscapeKey(isExplorerScannerModalOpen, () => setIsExplorerScannerModalOpen(false));
 
     if (!isExplorerScannerModalOpen) return null;
 
@@ -861,7 +890,7 @@ const ExplorerScannerModal = () => {
                         <button
                             key={library.id}
                             onClick={() => handleScan(library.qrCodeValue)}
-                            className="w-full bg-lighter text-primary font-sans font-bold py-3 rounded-lg text-md hover:bg-light transition-colors"
+                            className="w-full bg-lighter text-primary-dark font-sans font-bold py-3 rounded-lg text-md hover:bg-light transition-colors"
                         >
                             {t.simulateScanAt.replace('{libraryName}', library.name)}
                         </button>
@@ -886,6 +915,7 @@ const JoinChallengeModal = () => {
         updateChallengeParticipants, 
         t 
     } = useAppContext();
+    useEscapeKey(isJoinChallengeModalOpen, () => setIsJoinChallengeModalOpen(false));
     
     const [selectedReaderIds, setSelectedReaderIds] = useState([]);
 
@@ -953,7 +983,7 @@ const JoinChallengeModal = () => {
                 </div>
 
                 <div className="mt-6 flex justify-end gap-3">
-                    <button type="button" onClick={handleClose} className="px-4 py-2 bg-lighter text-primary rounded-md font-sans font-semibold hover:bg-light">{t.cancel}</button>
+                    <button type="button" onClick={handleClose} className="px-4 py-2 bg-lighter text-primary-dark rounded-md font-sans font-semibold hover:bg-light">{t.cancel}</button>
                     <button type="button" onClick={handleSave} className="px-4 py-2 bg-primary text-white rounded-md font-sans font-semibold hover:bg-primary-dark">{t.save}</button>
                 </div>
             </div>
@@ -964,6 +994,7 @@ const JoinChallengeModal = () => {
 // --- NEW BOOK MANAGEMENT COMPONENTS ---
 
 const LogTimeModal = ({ book, onSave, onClose, t }) => {
+  useEscapeKey(true, onClose);
   const minutesInputRef = useRef(null);
 
   const handleSubmit = (e) => {
@@ -993,7 +1024,7 @@ const LogTimeModal = ({ book, onSave, onClose, t }) => {
             autoFocus
           />
           <div className="mt-6 flex justify-end gap-3">
-            <button type="button" onClick={onClose} className="px-4 py-2 bg-lighter text-primary rounded-md font-sans font-semibold hover:bg-light">{t.cancel}</button>
+            <button type="button" onClick={onClose} className="px-4 py-2 bg-lighter text-primary-dark rounded-md font-sans font-semibold hover:bg-light">{t.cancel}</button>
             <button type="submit" className="px-4 py-2 bg-primary text-white rounded-md font-sans font-semibold hover:bg-primary-dark">{t.save}</button>
           </div>
         </form>
@@ -1003,6 +1034,7 @@ const LogTimeModal = ({ book, onSave, onClose, t }) => {
 };
 
 const FinishBookModal = ({ book, onConfirm, onClose, t }) => {
+  useEscapeKey(true, onClose);
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-40" role="dialog" aria-modal="true">
       <div className="bg-white rounded-lg shadow-xl p-6 w-full max-w-sm m-4 text-center">
@@ -1010,7 +1042,7 @@ const FinishBookModal = ({ book, onConfirm, onClose, t }) => {
         <p className="font-sans text-gray-700 mb-6">{t.markAsFinished.replace('{bookTitle}', book.title)}</p>
         <div className="flex flex-col gap-3">
           <button onClick={onConfirm} className="w-full px-4 py-3 bg-primary text-white rounded-md font-sans font-semibold hover:bg-primary-dark">{t.yesImFinished}</button>
-          <button onClick={onClose} className="w-full px-4 py-2 bg-lighter text-primary rounded-md font-sans font-semibold hover:bg-light">{t.notYet}</button>
+          <button onClick={onClose} className="w-full px-4 py-2 bg-lighter text-primary-dark rounded-md font-sans font-semibold hover:bg-light">{t.notYet}</button>
         </div>
       </div>
     </div>
@@ -1068,7 +1100,7 @@ const CurrentlyReadingCard = ({ book }) => {
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3 pt-3 border-t border-lighter">
-          <button onClick={() => setActiveModal('log')} className="flex items-center justify-center gap-2 px-4 py-2 bg-lighter text-primary rounded-md font-sans font-semibold hover:bg-light transition-colors">
+          <button onClick={() => setActiveModal('log')} className="flex items-center justify-center gap-2 px-4 py-2 bg-lighter text-primary-dark rounded-md font-sans font-semibold hover:bg-light transition-colors">
             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.414-1.415L11 9.586V6z" clipRule="evenodd" /></svg>
             <span>{t.logTime}</span>
           </button>
@@ -1171,7 +1203,7 @@ const ManualEntryFormNew = ({ onNext, onCancel, t }) => {
         </div>
       </div>
       <div className="mt-8 flex justify-end gap-3">
-        <button type="button" onClick={onCancel} className="px-4 py-2 bg-lighter text-primary rounded-md font-sans font-semibold hover:bg-light">{t.cancel}</button>
+        <button type="button" onClick={onCancel} className="px-4 py-2 bg-lighter text-primary-dark rounded-md font-sans font-semibold hover:bg-light">{t.cancel}</button>
         <button type="submit" className="px-4 py-2 bg-primary text-white rounded-md font-sans font-semibold hover:bg-primary-dark flex items-center gap-2">
             {t.next} <span className="font-bold">→</span>
         </button>
@@ -1241,6 +1273,7 @@ const ChallengeSelector = ({ onStartReading, onBack, t }) => {
 
 const StartReadingFlow = () => {
   const { isStartReadingFlowActive, setIsStartReadingFlowActive, startReading, t } = useAppContext();
+  useEscapeKey(isStartReadingFlowActive, () => setIsStartReadingFlowActive(false));
   const [step, setStep] = useState('details'); // 'details' or 'challenge'
   const [bookDetails, setBookDetails] = useState({ title: '', author: '' });
 
@@ -1321,7 +1354,8 @@ const LoginPage = () => {
       <div className="w-full max-w-sm">
         <img src={logoUrl} alt="Georges River Council Logo" className="h-16 mx-auto mb-4" />
         <h1 className="text-3xl font-display font-bold text-primary-dark text-center mb-2">{t.welcome}</h1>
-        <p className="text-center text-gray-600 font-sans mb-8">{t.loginPrompt}</p>
+        <p className="text-center text-gray-600 font-sans mb-4">{t.loginPrompt}</p>
+        <p className="text-center text-sm text-gray-700 font-sans bg-white border border-gray-300 rounded-md p-3 mb-6">{t.prototypeNotice} {t.demoLogin}</p>
 
         <div className="bg-white rounded-lg shadow-xl p-6">
           <form onSubmit={handleLogin} className="space-y-6">
@@ -1333,7 +1367,7 @@ const LoginPage = () => {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-accent focus:border-accent sm:text-sm"
-                placeholder="family@georgesriver.nsw.gov.au"
+                placeholder="demo@example.com"
                 required
               />
             </div>
@@ -1723,7 +1757,7 @@ const ProfilePage = () => {
          <button onClick={() => setIsAddReaderModalOpen(true)} className="w-full bg-secondary text-white font-sans font-bold py-3 rounded-lg hover:bg-secondary-dark">
             {t.addReader}
         </button>
-        <button onClick={logout} className="w-full bg-lighter text-primary font-sans font-bold py-3 rounded-lg hover:bg-light">
+        <button onClick={logout} className="w-full bg-lighter text-primary-dark font-sans font-bold py-3 rounded-lg hover:bg-light">
             {t.logout}
         </button>
       </div>
@@ -1776,7 +1810,7 @@ const RecommendedPage = () => {
 // --- MAIN APP COMPONENT ---
 
 const App = () => {
-  const { activePage, isAuthenticated } = useAppContext();
+  const { activePage, isAuthenticated, t } = useAppContext();
 
   const renderPage = () => {
     switch (activePage) {
@@ -1799,6 +1833,7 @@ const App = () => {
     <div className="bg-lightest min-h-screen">
       <Header />
       <main className="p-4 pb-24">
+        <p className="text-sm text-gray-700 font-sans bg-white border border-gray-300 rounded-md p-3 mb-4">{t.prototypeNotice}</p>
         {renderPage()}
       </main>
       <BottomNav />
