@@ -57,6 +57,10 @@ The site is then served at https://cwrigh13.github.io/Georges-River-Reads/.
 
 React 18 and TypeScript, built with Vite. Styling uses the Tailwind CSS Play CDN loaded in `index.html`, so the page needs internet access to style correctly. The Work Sans font loads from Google Fonts and the logo loads from the library catalogue server.
 
+## Author
+
+Built by [Court Laszlo Wright](https://www.cwrigh13.com/).
+
 ## Licence
 
 MIT. See [LICENSE](LICENSE).

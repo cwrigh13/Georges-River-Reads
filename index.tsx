@@ -1333,6 +1333,12 @@ const FloatingActionButton = () => {
 
 // --- PAGE COMPONENTS ---
 
+const SiteCredit = () => (
+  <p className="mt-6 text-center text-sm text-gray-700 font-sans" lang="en">
+    Built by <a href="https://www.cwrigh13.com/" className="underline hover:text-primary-dark">Court Laszlo Wright</a>
+  </p>
+);
+
 const LoginPage = () => {
   const { login, t } = useAppContext();
   const [email, setEmail] = useState('');
@@ -1393,6 +1399,7 @@ const LoginPage = () => {
             </div>
           </form>
         </div>
+        <SiteCredit />
       </div>
     </div>
   );
@@ -1835,6 +1842,7 @@ const App = () => {
       <main className="p-4 pb-24">
         <p className="text-sm text-gray-700 font-sans bg-white border border-gray-300 rounded-md p-3 mb-4">{t.prototypeNotice}</p>
         {renderPage()}
+        <SiteCredit />
       </main>
       <BottomNav />
       {activePage === 'home' && <FloatingActionButton />}
