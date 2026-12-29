@@ -44,6 +44,8 @@ If a language is missing, readers see the first language on your list.
 
 Short codes use lower-case letters, numbers and hyphens, up to 30.
 
+**How books get counted.** A challenge that counts `minutes` starts ticked on every new book, because time spent reading counts whatever the book is. A challenge that counts `books` starts unticked, because only the reader knows if a book fits it. Say in the `description` what fits. A book finished before the `starts` day doesn't count.
+
 **Don't reuse a challenge's `id` for a different challenge.** Readers' books are linked to it. Give each year's challenge a new one, such as `summer-2027`.
 
 ## The name on a phone's home screen

@@ -276,6 +276,143 @@
       window.slipCode = code;
     });
 
+    // The seven faults a parent ran into, in the order he met them.
+    const today = win().RC.today();
+    const row = (id) => $('#edit-' + id).closest('article').textContent;
+    const shown = (selector) => Boolean($(selector)) && $(selector).checkVisibility();
+    async function addBook(title) {
+      await go('home');
+      await press('#start-book');
+      fill('#book-title', title);
+      const boxes = Object.fromEntries(all('dialog input[name=challenge]').map((b) => [b.value, b.checked]));
+      await press('#dialog-submit');
+      return { id: saved().books.at(-1).id, boxes };
+    }
+    async function addTime(id, minutes) {
+      await press('#log-' + id);
+      fill('#minutes', minutes);
+      await press('#dialog-submit');
+      await wait(40);
+    }
+    let holes = '';
+    await check('Joining offers the books already logged', async () => {
+      clear();
+      await open('app.html');
+      await start('Robin');
+      holes = (await addBook('Holes')).id;
+      await addTime(holes, 30);
+      await go('challenges');
+      await press('#join-ten-hours');
+      is(all('dialog input[name=book]').map((b) => b.checked), [true], 'ticked for a challenge that counts minutes');
+      audit('joining');
+      await press('#dialog-cancel');
+      is(saved().readers[0].challenges, [], 'joined after Cancel');
+      await press('#join-ten-hours');
+      await press('#dialog-submit');
+      is(saved().books[0].challenges, ['ten-hours']);
+      is($('progress').value, 30, 'progress bar');
+      is(doc().activeElement.id, 'leave-ten-hours', 'keyboard place');
+      await press('#join-five-countries');
+      is(all('dialog input[name=book]').map((b) => b.checked), [false], 'left to the reader for a challenge about books');
+      await press('#dialog-submit');
+      is(saved().books[0].challenges, ['ten-hours']);
+    });
+    await check('A new book counts by itself with several challenges joined', async () => {
+      const hatchet = await addBook('Hatchet');
+      is(hatchet.boxes, { 'ten-hours': true, 'five-countries': false });
+      await addTime(hatchet.id, 25);
+      is($('progress').value, 55, 'progress bar');
+      await press('#edit-' + hatchet.id);
+      all('dialog input[name=challenge]').forEach((b) => (b.checked = false));
+      await press('#dialog-submit');
+      is(row(hatchet.id).includes('Not counted towards a challenge'), true, 'says it isn\'t counted');
+    });
+    await check('Removing a book asks first', async () => {
+      const id = saved().books[1].id;
+      for (const button of ['#dialog-cancel', '#dialog-submit']) {
+        await press('#edit-' + id);
+        await press('#book-delete');
+        is(all('dialog').length, 1, 'dialogs open');
+        is($('dialog').textContent.includes('Hatchet') && $('dialog').textContent.includes('25 minutes'), true, 'says what goes');
+        is(saved().books.length, 2, 'books before the answer');
+        await press(button);
+        is(saved().books.length, button === '#dialog-cancel' ? 2 : 1, 'books after ' + button);
+      }
+    });
+    await check('Finishing a book nobody timed asks how long, with a date', async () => {
+      const { id } = await addBook('Old Yeller');
+      await press('#finish-' + id);
+      is(saved().books[1].finished, '', 'finished before the answer');
+      audit('finishing');
+      is([$('#finished-on').value, $('#finished-on').max], [today, today]);
+      fill('#finished-on', '2999-01-01');
+      await press('#dialog-submit');
+      is(all('dialog[open]').length, 1, 'a day to come was accepted');
+      fill('#finished-on', '2026-12-05');
+      fill('#finish-minutes', '90');
+      await press('#dialog-submit');
+      is([saved().books[1].minutes, saved().books[1].finished], [90, '2026-12-05']);
+      is($('progress').value, 120, 'progress bar');
+      const blank = (await addBook('Skipped')).id;
+      await press('#finish-' + blank);
+      await press('#dialog-submit');
+      is([saved().books[2].minutes, saved().books[2].finished], [0, today], 'left empty');
+    });
+    await check('A finish date can be changed, and one before the challenge opened is explained', async () => {
+      const id = saved().books[1].id;
+      await go('challenges');
+      await press('#join-two-languages');
+      is(all('dialog input[name=book]').map((b) => b.value).includes(id), false, 'offered a book finished too early');
+      await press('#dialog-submit');
+      await go('home');
+      await press('#edit-' + holes);
+      is(shown('#finished-on'), false, 'date on a book still being read');
+      await press('#book-finished');
+      is(shown('#finished-on'), true, 'date once finished');
+      fill('#finished-on', '2026-12-04');
+      all('dialog input[name=challenge]').forEach((b) => (b.checked = true));
+      await press('#dialog-submit');
+      is(saved().books[0].finished, '2026-12-04');
+      is(row(holes).includes('Finished before Two Languages opened'), true, 'says why');
+      await press('#edit-' + holes);
+      fill('#finished-on', '2026-12-11');
+      await press('#dialog-submit');
+      is(row(holes).includes('Finished before'), false, 'still says so');
+    });
+    await check('Winning a challenge, and erasing, both lead to the slip', async () => {
+      await press('#edit-' + holes);
+      fill('#book-minutes', '600');
+      await press('#dialog-submit');
+      await wait(40);
+      is($('#dialog-title').textContent, 'You completed Ten Hour Quest!');
+      audit('winning');
+      await press('#show-slip-0');
+      await wait(60);
+      is(/^rs1\.self-test\.ten-hours\.kids\.3\.690\./.test($('.code').textContent), true, $('.code').textContent);
+      await press('#dialog-cancel');
+      is(Boolean($('#slip-ten-hours')), true, 'slip button on the first page');
+      await go('more');
+      await press('#erase');
+      is($('dialog').textContent.includes('Robin: Ten Hour Quest'), true, 'erase names the slip');
+      audit('erasing');
+      await press('#show-slip-0');
+      await wait(60);
+      is(Boolean($('.code')), true, 'slip from the erase question');
+      await press('#dialog-cancel');
+      is(saved().readers.length, 1, 'nothing erased');
+    });
+    await check('The backup notice comes with the first book or the first hour', async () => {
+      const seen = async (books) => {
+        const record = win().RC.emptyRecord('self-test');
+        record.readers = [{ id: 'a', name: 'Robin', avatar: '🦊', ageGroup: 'kids', challenges: [], slips: {} }];
+        record.books = books.map((b, i) => ({ id: 'k' + i, reader: 'a', title: 'Book', author: '', minutes: 0, challenges: [], started: '2026-12-01', finished: '', ...b }));
+        localStorage.setItem(KEY, JSON.stringify(record));
+        await open('app.html#/home');
+        return Boolean($('#remind-save'));
+      };
+      is([await seen([{ minutes: 59 }]), await seen([{ minutes: 60 }]), await seen([{ finished: '2026-12-02' }])], [false, true, true]);
+    });
+
     await check('Every page is sound in both languages, from small phone to laptop', async () => {
       const record = win().RC.emptyRecord('self-test');
       record.readers = [{ id: 'a', name: 'W'.repeat(40), avatar: '🦊', ageGroup: 'kids', challenges: ['ten-hours', 'five-countries', 'picture-book-dozen', 'first-legend'], slips: {} }, { id: 'b', name: 'Sam', avatar: '🐸', ageGroup: 'adults', challenges: [], slips: {} }];
@@ -307,7 +444,7 @@
     });
     await check('Dialogs fit a small phone', async () => {
       await open('app.html#/home', 320, 480);
-      for (const button of ['#start-book', '#edit-k0', '#log-k0']) {
+      for (const button of ['#start-book', '#edit-k0', '#log-k0', '#finish-k0']) {
         await press(button);
         const box = $('dialog').getBoundingClientRect();
         is(box.left >= 0 && box.right <= 320 && box.bottom <= 480, true, button + ' fits');
