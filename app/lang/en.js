@@ -165,6 +165,7 @@
 
       about: 'About',
       aboutBody: 'This reading challenge is run by {library}. It has no accounts, no advertising and no tracking.',
+      runsOn: 'Runs on {name}',
       forStaff: 'For staff:',
       staffSetup: 'Set up',
       staffTally: 'Count slips',

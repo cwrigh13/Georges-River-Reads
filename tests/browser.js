@@ -124,7 +124,10 @@
     await open('app.html');
 
     await check('Nothing is saved before the reader chooses', () => is([localStorage.getItem(KEY), win().sessionStorage.getItem(KEY)], [null, null]));
-    await check('First page is sound at phone size', () => audit('welcome'));
+    await check('First page is sound at phone size', () => {
+      audit('welcome');
+      is($('#runs-on').textContent.includes(win().RC.product.name), true, 'name of the software');
+    });
 
     await check('A name full of code shows as plain text', async () => {
       await press('#mode-own');
@@ -288,6 +291,12 @@
             all('details').forEach((d) => (d.open = true));
             try {
               audit(language + ' ' + width + ' ' + page);
+              if (!$('#main').textContent.includes(win().RC.product.name)) throw new Error(language + ' ' + width + ' ' + page + ': software not named');
+              const line = $('#runs-on');
+              if (line && width < 768) {
+                win().scrollTo(0, doc().documentElement.scrollHeight);
+                if (line.getBoundingClientRect().bottom > $('nav').getBoundingClientRect().top) throw new Error(language + ' ' + width + ' ' + page + ': last line is under the menu');
+              }
             } catch (error) {
               problems.push(error.message);
             }

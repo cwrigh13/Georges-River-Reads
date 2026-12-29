@@ -625,7 +625,9 @@
         notice(),
         ready && record.readers.length > 1 && h('div', { class: 'who', role: 'group', 'aria-label': t('readingAs') },
           record.readers.map((r) => h('button', { type: 'button', id: 'who-' + r.id, 'aria-pressed': r.id === record.current ? 'true' : 'false', onclick: () => update((all) => ({ ...all, current: r.id })) }, h('span', { 'aria-hidden': 'true' }, r.avatar + ' '), typed(r.name)))),
-        !mode ? welcomePage() : ready ? PAGES[page]() : firstReaderPage()));
+        !mode ? welcomePage() : ready ? PAGES[page]() : firstReaderPage(),
+        // The More page already says this, with the version and a link.
+        !(ready && page === 'more') && h('p', { class: 'small', id: 'runs-on' }, t('runsOn', { name: RC.product.name }))));
 
     const heading = document.querySelector('main h1');
     document.title = mode ? heading.textContent + ' · ' + plain(settings.challengeName) : plain(settings.challengeName);

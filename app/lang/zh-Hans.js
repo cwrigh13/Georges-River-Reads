@@ -158,6 +158,7 @@
 
       about: '关于',
       aboutBody: '本阅读挑战由{library}举办。没有账户，没有广告，也没有跟踪。',
+      runsOn: '本网站使用 {name}',
       forStaff: '工作人员：',
       staffSetup: '设置',
       staffTally: '统计阅读单',
