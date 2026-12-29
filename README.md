@@ -6,7 +6,7 @@ Readers use it without an account, an email address or a library card. What they
 
 ![The Challenges page, showing progress as date stamps on a library slip](docs/screenshot.png)
 
-*Open Reading Challenge is a working name. The library in the picture is made up.*
+*The library in the picture is made up.*
 
 ## What readers can do
 
