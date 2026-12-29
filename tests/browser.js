@@ -391,6 +391,7 @@
     await check('None of the hostile text ever ran', () => is(window.hacked, 0));
 
     clear();
+    frame.remove();
     const summary = document.getElementById('summary');
     summary.textContent = failures.length ? failures.length + ' failed, ' + passed + ' passed' : 'All ' + passed + ' passed';
     summary.className = failures.length ? 'bad' : '';

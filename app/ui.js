@@ -62,10 +62,18 @@
     }, 50);
   }
 
+  // Which button was last used, so the keyboard can go back to it. Safari doesn't focus a
+  // button when it is clicked, so document.activeElement isn't enough.
+  let pressed = '';
+  document.addEventListener('click', (event) => {
+    const button = event.target instanceof Element && event.target.closest('button');
+    if (button && !button.closest('dialog')) pressed = button.id;
+  }, true);
+
   // The browser's own dialog keeps the keyboard inside it and closes on Escape.
   // onsubmit returns false to stay open.
   function dialog({ title, body, submit, cancel, danger, onsubmit, onclose, extra }) {
-    const opener = document.activeElement && document.activeElement.id;
+    const opener = pressed;
     const form = h('form', {
       onsubmit: (event) => {
         event.preventDefault();
