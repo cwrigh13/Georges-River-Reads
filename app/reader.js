@@ -630,7 +630,7 @@
         !mode ? welcomePage() : ready ? PAGES[page]() : firstReaderPage()));
 
     const heading = document.querySelector('main h1');
-    document.title = heading.textContent + ' · ' + plain(settings.challengeName);
+    document.title = mode ? heading.textContent + ' · ' + plain(settings.challengeName) : plain(settings.challengeName);
     if (moveFocus === true) {
       heading.focus({ preventScroll: true });
       window.scrollTo(0, 0);
