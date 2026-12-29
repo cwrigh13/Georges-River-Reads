@@ -445,6 +445,17 @@
   // Each change takes a record and returns a new one.
   const changeOne = (list, id, change) => list.map((item) => (item.id === id ? { ...item, ...change(item) } : item));
 
+  // The day a book was finished: never in the future, unless this record already said so
+  // (a device with a wrong clock, or a family back from another time zone).
+  function finishDay(wanted, book) {
+    const date = cleanDate(wanted) || book.finished || today();
+    return date > today() && date !== book.finished ? today() : date;
+  }
+  function finishOn(wanted, book) {
+    const finished = finishDay(wanted, book);
+    return { finished, started: book.started > finished ? finished : book.started };
+  }
+
   const change = {
     addReader(record, { name, avatar, ageGroup }) {
       name = cleanText(name, LIMITS.name);
@@ -461,13 +472,18 @@
       const readers = record.readers.filter((r) => r.id !== id);
       return { ...record, readers, books: record.books.filter((b) => b.reader !== id), current: record.current === id ? (readers[0] ? readers[0].id : '') : record.current };
     },
-    join(record, readerId, challengeId, joined) {
+    // bookIds: books already on the list that the reader wants counted from the start.
+    join(record, readerId, challengeId, joined, bookIds) {
       const id = cleanId(challengeId);
+      const chosen = joined ? bookIds || [] : [];
       return {
         ...record,
         readers: changeOne(record.readers, readerId, (r) => ({ challenges: joined ? uniqueIds([...r.challenges, id]) : r.challenges.filter((c) => c !== id) })),
-        // Leaving a challenge also takes the reader's books out of it, so rejoining starts at zero.
-        books: joined ? record.books : record.books.map((b) => (b.reader === readerId ? { ...b, challenges: b.challenges.filter((c) => c !== id) } : b)),
+        // Leaving a challenge also takes the reader's books out of it, so rejoining asks again.
+        books: record.books.map((b) => {
+          if (b.reader !== readerId || (joined && !chosen.includes(b.id))) return b;
+          return { ...b, challenges: joined ? uniqueIds([...b.challenges, id]) : b.challenges.filter((c) => c !== id) };
+        }),
       };
     },
     addBook(record, readerId, { title, author, challenges }) {
@@ -476,10 +492,11 @@
       const book = { id: randomId(), reader: readerId, title, author: cleanText(author, LIMITS.title), minutes: 0, challenges: uniqueIds(challenges), started: today(), finished: '' };
       return { ...record, books: [...record.books, book] };
     },
+    // finished is a date, or empty for a book still being read.
     editBook(record, id, { title, author, minutes, challenges, finished }) {
       title = cleanText(title, LIMITS.title);
       if (!title) return record;
-      return { ...record, books: changeOne(record.books, id, (b) => ({ title, author: cleanText(author, LIMITS.title), minutes: cleanCount(minutes, LIMITS.totalMinutes), challenges: uniqueIds(challenges), finished: finished ? b.finished || today() : '' })) };
+      return { ...record, books: changeOne(record.books, id, (b) => ({ title, author: cleanText(author, LIMITS.title), minutes: cleanCount(minutes, LIMITS.totalMinutes), challenges: uniqueIds(challenges), ...(finished ? finishOn(finished, b) : { finished: '' }) })) };
     },
     removeBook(record, id) {
       return { ...record, books: record.books.filter((b) => b.id !== id) };
@@ -487,8 +504,8 @@
     logMinutes(record, id, minutes) {
       return { ...record, books: changeOne(record.books, id, (b) => ({ minutes: cleanCount(b.minutes + cleanCount(minutes, LIMITS.minutes), LIMITS.totalMinutes) })) };
     },
-    finishBook(record, id) {
-      return { ...record, books: changeOne(record.books, id, (b) => ({ finished: b.finished || today() })) };
+    finishBook(record, id, { minutes, finished } = {}) {
+      return { ...record, books: changeOne(record.books, id, (b) => ({ minutes: cleanCount(b.minutes + cleanCount(minutes, LIMITS.totalMinutes), LIMITS.totalMinutes), ...finishOn(finished, b) })) };
     },
     addStamp(record, code) {
       code = cleanId(code);
@@ -500,9 +517,21 @@
     },
   };
 
+  // A book finished before a challenge's first day was all read too early to count.
+  function tooEarly(book, challenge) {
+    return Boolean(challenge.starts && book.finished && book.finished < challenge.starts);
+  }
+
+  // Which boxes start ticked. Time spent reading counts whatever the book is. A challenge
+  // that counts books is often about one kind of book, so only the reader can say.
+  // Leave the book out when it is new.
+  function suggested(challenge, book) {
+    return challenge.unit === 'minutes' && (!book || !challenge.starts || book.started >= challenge.starts);
+  }
+
   // Progress is always worked out from the books, so it can't drift away from them.
   function progress(record, readerId, challenge) {
-    const books = record.books.filter((b) => b.reader === readerId && b.challenges.includes(challenge.id));
+    const books = record.books.filter((b) => b.reader === readerId && b.challenges.includes(challenge.id) && !tooEarly(b, challenge));
     const finished = books.filter((b) => b.finished).sort((a, b) => (a.finished < b.finished ? -1 : 1));
     const minutes = books.reduce((sum, b) => sum + b.minutes, 0);
     const done = challenge.unit === 'minutes' ? minutes : finished.length;
@@ -583,7 +612,7 @@
   Object.assign(RC, {
     cleanText, cleanId, cleanDate, cleanLink, cleanPicture, randomId, today,
     SCHEMA, checkSettings, pick, settingsFile, contrast, palette,
-    AVATARS, LIMITS, FORMAT, emptyRecord, readRecord, readBackup, change, progress, isOpen, makeStore,
+    AVATARS, LIMITS, FORMAT, emptyRecord, readRecord, readBackup, change, progress, isOpen, tooEarly, suggested, makeStore,
     makeSlip, readSlip, csvCell,
   });
 })(globalThis);

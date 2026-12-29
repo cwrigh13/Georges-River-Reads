@@ -164,16 +164,42 @@
         h('p', { class: 'small' }, t('goal', { goal: goalText(c) }), datesText(c) && ' · ' + datesText(c)),
         isIn && meter(c, sums),
         isIn && sums.complete && h('p', { class: 'won' }, t('complete')),
-        withButton && (isIn || open) && h('div', { class: 'actions' },
-          isIn
+        isIn && sums.complete && settings.slips && h('p', { class: 'small' }, t('wonSlip')),
+        (withButton ? isIn || open : isIn && sums.complete && settings.slips) && h('div', { class: 'actions' },
+          !withButton ? null : isIn
             ? h('button', { type: 'button', id: 'leave-' + c.id, 'aria-label': t('leaveNamed', { title: plain(c.title) }), onclick: () => leave(c) }, t('leave'))
-            : h('button', { type: 'button', class: 'main', id: 'join-' + c.id, 'aria-label': t('joinNamed', { title: plain(c.title) }), onclick: () => {
-              update((r) => change.join(r, me.id, c.id, true));
-              const next = document.getElementById('leave-' + c.id);
-              if (next) next.focus({ preventScroll: true });
-              RC.say(t('joinedNow', { title: plain(c.title) }));
-            } }, t('join')),
+            : h('button', { type: 'button', class: 'main', id: 'join-' + c.id, 'aria-label': t('joinNamed', { title: plain(c.title) }), onclick: () => join(c) }, t('join')),
           isIn && settings.slips && h('button', { type: 'button', id: 'slip-' + c.id, 'aria-label': t('slipNamed', { title: plain(c.title) }), onclick: () => showSlip(c) }, t('slip')))));
+  }
+
+  // Reading logged before joining is offered, so it is never left out without a word.
+  function join(c) {
+    const me = reader();
+    const books = record.books.filter((b) => b.reader === me.id && !RC.tooEarly(b, c)).reverse();
+    const act = (ids) => celebrate(() => update((r) => change.join(r, me.id, c.id, true, ids)), t('joinedNow', { title: plain(c.title) }));
+    const place = () => {
+      const next = document.getElementById('leave-' + c.id);
+      if (next) next.focus({ preventScroll: true });
+    };
+    if (!books.length) {
+      act([]);
+      place();
+      return;
+    }
+    RC.dialog({
+      title: t('joinNamed', { title: plain(c.title) }),
+      body: [
+        h('p', {}, own(c.description)),
+        h('fieldset', {}, h('legend', {}, t('countExisting')),
+          h('p', { class: 'help' }, t('tickFits')),
+          books.map((b) => h('label', { class: 'tick' },
+            h('input', { type: 'checkbox', name: 'book', value: b.id, checked: RC.suggested(c, b) }),
+            h('span', {}, typed(b.title), h('span', { class: 'small' }, ' · ', bookSums(b)))))),
+      ],
+      submit: t('join'), cancel: t('cancel'),
+      onsubmit: (form) => act(ticked(form, 'book')),
+      onclose: place,
+    });
   }
 
   function leave(c) {
@@ -188,8 +214,7 @@
     });
   }
 
-  function showSlip(c) {
-    const me = reader();
+  function showSlip(c, me = reader()) {
     update((r) => change.keepSlip(r, me.id, c.id));
     const code = RC.makeSlip(settings, record, me.id, c);
     const sums = RC.progress(record, me.id, c);
@@ -206,16 +231,33 @@
     });
   }
 
-  function linkPicker(chosen) {
-    const day = RC.today();
-    const options = joined().filter((c) => chosen.includes(c.id) || RC.isOpen(c, day));
+  // Buttons that swap the open dialog for a slip.
+  const slipButtons = (list, text) => h('div', { class: 'actions' }, list.map(({ c, person }, i) =>
+    h('button', { type: 'button', class: 'main', id: 'show-slip-' + i, onclick: (event) => {
+      RC.afterDialog(() => showSlip(c, person));
+      event.target.closest('dialog').close();
+    } }, text(c, person))));
+
+  const openChallenges = () => joined().filter((c) => RC.isOpen(c, RC.today()));
+
+  // Leave the book out when it is a new one.
+  function linkPicker(book) {
+    const isOn = (c) => (book ? book.challenges.includes(c.id) : RC.suggested(c));
+    const options = joined().filter((c) => (book && isOn(c)) || RC.isOpen(c, RC.today()));
     if (!options.length) return h('p', { class: 'help' }, t('noJoined'));
     return h('fieldset', {}, h('legend', {}, t('countTowards')),
+      h('p', { class: 'help' }, t('tickFits')),
       options.map((c) => h('label', { class: 'tick' },
-        h('input', { type: 'checkbox', name: 'challenge', value: c.id, checked: chosen.includes(c.id) }),
-        h('span', {}, c.badge + ' ', own(c.title)))));
+        h('input', { type: 'checkbox', name: 'challenge', value: c.id, checked: isOn(c) }),
+        h('span', {}, c.badge + ' ', own(c.title), c.description && h('span', { class: 'small' }, ' · ', own(c.description))))));
   }
-  const ticked = (form) => [...form.querySelectorAll('input[name=challenge]:checked')].map((box) => box.value);
+  const ticked = (form, name) => [...form.querySelectorAll('input[name=' + name + ']:checked')].map((box) => box.value);
+
+  // The browser's own date picker. Days still to come are refused.
+  function finishedField(value) {
+    const today = RC.today();
+    return label('finished-on', t('finishedOnDate'), h('input', { id: 'finished-on', type: 'date', required: true, min: '1900-01-01', max: value > today ? value : today, value: value || today }));
+  }
 
   function startBook(suggested) {
     const me = reader();
@@ -224,13 +266,13 @@
       body: [
         label('book-title', t('title'), h('input', { id: 'book-title', maxlength: RC.LIMITS.title, required: true, autocomplete: 'off', value: suggested ? suggested.title : '', autofocus: true })),
         label('book-author', t('author'), h('input', { id: 'book-author', maxlength: RC.LIMITS.title, autocomplete: 'off', value: suggested ? suggested.author : '' })),
-        linkPicker(joined().filter((c) => RC.isOpen(c, RC.today())).length === 1 ? [joined().find((c) => RC.isOpen(c, RC.today())).id] : []),
+        linkPicker(),
       ],
       submit: t('startReading'), cancel: t('cancel'),
       onsubmit: (form) => {
         const title = form.querySelector('#book-title').value;
         if (!RC.cleanText(title, RC.LIMITS.title)) return need(form.querySelector('#book-title'));
-        update((r) => change.addBook(r, me.id, { title, author: form.querySelector('#book-author').value, challenges: ticked(form) }));
+        update((r) => change.addBook(r, me.id, { title, author: form.querySelector('#book-author').value, challenges: ticked(form, 'challenge') }));
         location.hash = '#/home';
         RC.say(t('bookAdded', { title: RC.cleanText(title, 60) }));
       },
@@ -261,31 +303,94 @@
     });
   }
 
-  // Say so when a change finishes a challenge.
+  // A book nobody timed would otherwise finish at 0 minutes without a word.
+  function finish(book) {
+    const act = (details) => celebrate(() => update((r) => change.finishBook(r, book.id, details)), t('finishedNow', { title: book.title }));
+    if (book.minutes) {
+      act();
+      const heading = document.querySelector('main h1');
+      if (heading) heading.focus({ preventScroll: true });
+      return;
+    }
+    RC.dialog({
+      title: t('howLongTotal'),
+      body: [
+        h('p', {}, typed(book.title)),
+        label('finish-minutes', t('totalMinutes'), h('input', { id: 'finish-minutes', type: 'number', inputmode: 'numeric', min: 0, max: RC.LIMITS.totalMinutes, step: 1, autofocus: true, 'aria-describedby': 'finish-minutes-help' }), t('guessHelp')),
+        finishedField(''),
+      ],
+      submit: t('finish'), cancel: t('cancel'),
+      onsubmit: (form) => {
+        const minutes = Number(form.querySelector('#finish-minutes').value);
+        if (!Number.isInteger(minutes) || minutes < 0) return false;
+        act({ minutes, finished: form.querySelector('#finished-on').value });
+      },
+    });
+  }
+
+  // Say so when a change finishes a challenge, and point to the slip that gets it counted.
   function celebrate(act, otherwise) {
     const me = reader();
     const done = () => joined().filter((c) => RC.progress(record, me.id, c).complete).map((c) => c.id);
     const before = done();
     act();
-    const won = settings.challenges.find((c) => done().includes(c.id) && !before.includes(c.id));
-    RC.say(won ? t('wonNow', { title: plain(won.title) }) : otherwise);
+    const won = settings.challenges.filter((c) => done().includes(c.id) && !before.includes(c.id));
+    if (!won.length) {
+      RC.say(otherwise);
+      return;
+    }
+    const message = t('wonNow', { title: new Intl.ListFormat(words().tag).format(won.map((c) => plain(c.title))) });
+    if (!settings.slips) {
+      RC.say(message);
+      return;
+    }
+    RC.afterDialog(() => RC.dialog({
+      title: message,
+      body: [
+        h('p', {}, t('wonSlip')),
+        slipButtons(won.map((c) => ({ c, person: me })), (c) => (won.length > 1 ? t('showSlipNamed', { title: plain(c.title) }) : t('showSlip'))),
+      ],
+      cancel: t('notNow'),
+    }));
+  }
+
+  function removeBook(book) {
+    RC.dialog({
+      title: t('removeBookTitle'),
+      body: [
+        h('p', {}, h('strong', {}, typed(book.title))),
+        book.minutes > 0 && h('p', {}, count('removeBookMinutes', book.minutes)),
+        h('p', {}, t('removeBookBody')),
+      ],
+      submit: t('removeBook'), cancel: t('cancel'), danger: true,
+      onsubmit: () => {
+        update((r) => change.removeBook(r, book.id));
+        RC.say(t('bookRemoved'));
+      },
+    });
   }
 
   function editBook(book) {
+    const date = finishedField(book.finished);
+    const showDate = (on) => {
+      date.hidden = !on;
+      date.querySelector('input').disabled = !on;
+    };
+    showDate(Boolean(book.finished));
     RC.dialog({
       title: t('editBook'),
       body: [
         label('book-title', t('title'), h('input', { id: 'book-title', maxlength: RC.LIMITS.title, required: true, autocomplete: 'off', value: book.title, autofocus: true })),
         label('book-author', t('author'), h('input', { id: 'book-author', maxlength: RC.LIMITS.title, autocomplete: 'off', value: book.author })),
         label('book-minutes', t('totalMinutes'), h('input', { id: 'book-minutes', type: 'number', inputmode: 'numeric', min: 0, max: RC.LIMITS.totalMinutes, step: 1, required: true, value: book.minutes })),
-        h('label', { class: 'tick' }, h('input', { type: 'checkbox', id: 'book-finished', checked: Boolean(book.finished) }), h('span', {}, t('finished'))),
-        linkPicker(book.challenges),
+        h('label', { class: 'tick' }, h('input', { type: 'checkbox', id: 'book-finished', checked: Boolean(book.finished), onchange: (event) => showDate(event.target.checked) }), h('span', {}, t('finished'))),
+        date,
+        linkPicker(book),
       ],
       submit: t('save'), cancel: t('cancel'),
       extra: h('button', { type: 'button', class: 'danger', id: 'book-delete', onclick: (event) => {
+        RC.afterDialog(() => removeBook(book));
         event.target.closest('dialog').close();
-        update((r) => change.removeBook(r, book.id));
-        RC.say(t('bookRemoved'));
       } }, t('removeBook')),
       onsubmit: (form) => {
         const title = form.querySelector('#book-title').value;
@@ -295,9 +400,9 @@
           title,
           author: form.querySelector('#book-author').value,
           minutes: Number(form.querySelector('#book-minutes').value),
-          finished: form.querySelector('#book-finished').checked,
+          finished: form.querySelector('#book-finished').checked ? form.querySelector('#finished-on').value : '',
           // Keep links to challenges the library has since taken out of its settings.
-          challenges: [...ticked(form), ...book.challenges.filter((id) => !shown.includes(id))],
+          challenges: [...ticked(form, 'challenge'), ...book.challenges.filter((id) => !shown.includes(id))],
         })), t('saved'));
       },
     });
@@ -337,8 +442,17 @@
   }
 
   function confirmErase() {
+    const won = !settings.slips ? [] : record.readers.flatMap((person) => settings.challenges
+      .filter((c) => person.challenges.includes(c.id) && RC.progress(record, person.id, c).complete)
+      .map((c) => ({ c, person })));
     RC.dialog({
-      title: t('eraseTitle'), body: h('p', {}, t(mode === 'shared' ? 'eraseSharedBody' : 'eraseBody')), submit: t('eraseConfirm'), cancel: t('cancel'), danger: true,
+      title: t('eraseTitle'),
+      body: [
+        h('p', {}, t(mode === 'shared' ? 'eraseSharedBody' : 'eraseBody')),
+        won.length > 0 && h('p', {}, h('strong', {}, t('eraseSlips'))),
+        won.length > 0 && slipButtons(won, (c, person) => [typed(person.name), ': ', own(c.title)]),
+      ],
+      submit: t('eraseConfirm'), cancel: t('cancel'), danger: true,
       onsubmit: () => eraseAll(),
     });
   }
@@ -398,25 +512,28 @@
 
   // ---------- Pages ----------
 
+  const bookSums = (book) => [count('minutes', book.minutes), book.finished && ' · ' + t('finishedOn', { date: day(book.finished) })];
+
   function bookRow(book) {
     const linked = settings.challenges.filter((c) => book.challenges.includes(c.id));
+    const counted = linked.filter((c) => !RC.tooEarly(book, c));
     return h('article', { class: 'card book' },
       h('h3', {}, typed(book.title)),
       book.author && h('p', {}, t('by'), ' ', typed(book.author)),
-      h('p', { class: 'small' }, count('minutes', book.minutes), book.finished && ' · ' + t('finishedOn', { date: day(book.finished) })),
-      linked.length > 0 && h('p', { class: 'small' }, t('countsTowards'), ' ', linked.map((c, i) => [i ? ', ' : '', own(c.title)])),
+      h('p', { class: 'small' }, bookSums(book)),
+      counted.length > 0 && h('p', { class: 'small' }, t('countsTowards'), ' ', counted.map((c, i) => [i ? ', ' : '', own(c.title)])),
+      linked.filter((c) => !counted.includes(c)).map((c) => h('p', { class: 'small' }, t('tooEarly', { title: plain(c.title), date: day(c.starts) }))),
+      !linked.length && openChallenges().length > 0 && h('p', { class: 'small' }, t('countsNone')),
       h('div', { class: 'actions' },
         !book.finished && h('button', { type: 'button', class: 'main', id: 'log-' + book.id, 'aria-label': t('logTimeNamed', { title: book.title }), onclick: () => logTime(book) }, t('logTime')),
-        !book.finished && h('button', { type: 'button', id: 'finish-' + book.id, 'aria-label': t('finishNamed', { title: book.title }), onclick: () => {
-          celebrate(() => update((r) => change.finishBook(r, book.id)), t('finishedNow', { title: book.title }));
-          const heading = document.querySelector('main h1');
-          if (heading) heading.focus({ preventScroll: true });
-        } }, t('finish')),
+        !book.finished && h('button', { type: 'button', id: 'finish-' + book.id, 'aria-label': t('finishNamed', { title: book.title }), onclick: () => finish(book) }, t('finish')),
         h('button', { type: 'button', id: 'edit-' + book.id, 'aria-label': t('editNamed', { title: book.title }), onclick: () => editBook(book) }, t('edit'))));
   }
 
   function backupReminder() {
-    if (mode !== 'own' || record.books.length < 3) return null;
+    // From the first finished book or the first hour: by then there is something to lose.
+    const worthKeeping = record.books.some((b) => b.finished) || record.books.length > 2 || record.books.reduce((sum, b) => sum + b.minutes, 0) >= 60;
+    if (mode !== 'own' || !worthKeeping) return null;
     const last = record.remindedOn;
     if (last && Date.parse(RC.today()) - Date.parse(last) < 30 * 86400000) return null;
     return h('aside', { class: 'notice' },
@@ -430,7 +547,7 @@
     const me = reader();
     const books = record.books.filter((b) => b.reader === me.id);
     const now = books.filter((b) => !b.finished);
-    const done = books.filter((b) => b.finished).reverse();
+    const done = books.filter((b) => b.finished).reverse().sort((a, b) => (a.finished < b.finished ? 1 : a.finished > b.finished ? -1 : 0));
     return [
       h('h1', { tabindex: '-1' }, t('homeTitle', { name: me.name })),
       backupReminder(),
@@ -625,7 +742,9 @@
         notice(),
         ready && record.readers.length > 1 && h('div', { class: 'who', role: 'group', 'aria-label': t('readingAs') },
           record.readers.map((r) => h('button', { type: 'button', id: 'who-' + r.id, 'aria-pressed': r.id === record.current ? 'true' : 'false', onclick: () => update((all) => ({ ...all, current: r.id })) }, h('span', { 'aria-hidden': 'true' }, r.avatar + ' '), typed(r.name)))),
-        !mode ? welcomePage() : ready ? PAGES[page]() : firstReaderPage()));
+        !mode ? welcomePage() : ready ? PAGES[page]() : firstReaderPage(),
+        // The More page already says this, with the version and a link.
+        !(ready && page === 'more') && h('p', { class: 'small', id: 'runs-on' }, t('runsOn', { name: RC.product.name }))));
 
     const heading = document.querySelector('main h1');
     document.title = mode ? heading.textContent + ' · ' + plain(settings.challengeName) : plain(settings.challengeName);

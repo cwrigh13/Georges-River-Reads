@@ -6,7 +6,7 @@ Readers use it without an account, an email address or a library card. What they
 
 ![The Challenges page, showing progress as date stamps on a library slip](docs/screenshot.png)
 
-*Open Reading Challenge is a working name. The library in the picture is made up.*
+*The library in the picture is made up.*
 
 ## What readers can do
 
@@ -60,7 +60,7 @@ To change anything later, open `setup.html` on your site, save a new `settings.j
 
 ## Counting reading slips
 
-1. A reader opens **Challenges** and presses **Slip for staff**. They show you the screen or print it.
+1. A reader presses **Show the slip** when they finish a challenge, or **Slip to show staff** on the Challenges page at any time. They show you the screen or print it.
 2. You open `tally.html` and scan the square code, or paste the code under it.
 3. The page adds it up by challenge and age group. **Save totals as a spreadsheet** gives you the file.
 

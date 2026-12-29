@@ -106,6 +106,13 @@
     return box;
   }
 
+  // Dialogs follow one another, never sit on top of each other.
+  function afterDialog(act) {
+    const box = document.querySelector('dialog');
+    if (box) box.addEventListener('close', act, { once: true });
+    else act();
+  }
+
   function saveFile(name, type, text) {
     const address = URL.createObjectURL(new Blob([text], { type }));
     const link = document.createElement('a');
@@ -176,7 +183,7 @@
     style.setProperty('--on-highlight', colours.onHighlight);
   }
 
-  Object.assign(RC, { h, outsideLink, replace, say, dialog, saveFile, openFile, qrPicture, icon, paint });
+  Object.assign(RC, { h, outsideLink, replace, say, dialog, afterDialog, saveFile, openFile, qrPicture, icon, paint });
 })(globalThis);
 
 // "Skip to content" moves the keyboard without changing the address, which picks the page.

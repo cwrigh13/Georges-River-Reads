@@ -29,6 +29,68 @@ test('minutes and finished books both count, and logging many times never loses 
   assert.equal(RC.progress(r, id, challenge('five-countries')).done, 1);
 });
 
+test('joining can count books already on the list, and only the chosen ones', () => {
+  let { r, id, book } = family();
+  r = RC.change.addBook(RC.change.logMinutes(r, book, 45), id, { title: 'Holes', author: '', challenges: [] });
+  const holes = r.books[1].id;
+  r = RC.change.logMinutes(r, holes, 30);
+  const none = RC.change.join(r, id, 'two-languages', true);
+  assert.equal(RC.progress(none, id, challenge('two-languages')).minutes, 0);
+  const some = RC.change.join(r, id, 'two-languages', true, [holes, 'not-a-book']);
+  assert.equal(RC.progress(some, id, challenge('two-languages')).minutes, 30);
+  assert.deepEqual(some.books[0], r.books[0]);
+  // Joining twice doesn't count anything twice, and leaving still clears it.
+  const twice = RC.change.join(some, id, 'two-languages', true, [holes]);
+  assert.deepEqual(twice, some);
+  assert.equal(RC.progress(RC.change.join(some, id, 'two-languages', false, [holes]), id, challenge('two-languages')).minutes, 0);
+  // Another reader's book can't be brought in.
+  const tom = RC.change.addReader(r, { name: 'Tom', avatar: '🐸', ageGroup: 'adults' });
+  assert.deepEqual(RC.change.join(tom, tom.current, 'ten-hours', true, [holes]).books, tom.books);
+});
+
+test('challenges that count minutes start ticked, ones that count books are left to the reader', () => {
+  const minutes = { unit: 'minutes', starts: '2026-12-10' };
+  assert.equal(RC.suggested(minutes), true);
+  assert.deepEqual(['2026-12-10', '2026-12-09', ''].map((started) => RC.suggested(minutes, { started })), [true, false, false]);
+  assert.equal(RC.suggested({ unit: 'minutes', starts: '' }, { started: '' }), true);
+  assert.equal(RC.suggested({ unit: 'books', starts: '' }), false);
+});
+
+test('finishing can carry minutes and a date, never one still to come', () => {
+  const { r, book } = family();
+  const after = (details) => RC.change.finishBook(r, book, details).books[0];
+  assert.deepEqual([after().minutes, after().finished], [0, RC.today()]);
+  const last = after({ minutes: 300, finished: '2026-01-05' });
+  assert.deepEqual([last.minutes, last.finished, last.started], [300, '2026-01-05', '2026-01-05']);
+  for (const bad of ['2999-01-01', '2026-02-31', '', null, '<b>']) assert.equal(after({ finished: bad }).finished, RC.today(), String(bad));
+  for (const bad of [-5, 1.5, NaN, '30']) assert.equal(after({ minutes: bad }).minutes, 0, String(bad));
+});
+
+test('the finish date can be changed, cleared, and survives a clock that ran fast', () => {
+  const { r, book } = family();
+  const edit = (record, finished) => RC.change.editBook(record, book, { title: 'Frankenstein', author: '', minutes: 5, challenges: [], finished });
+  assert.equal(edit(r, '2026-01-05').books[0].finished, '2026-01-05');
+  assert.equal(edit(edit(r, '2026-01-05'), '').books[0].finished, '');
+  assert.equal(edit(r, '2999-01-01').books[0].finished, RC.today());
+  const fast = { ...r, books: [{ ...r.books[0], finished: '2999-01-01' }] };
+  assert.equal(edit(fast, '2999-01-01').books[0].finished, '2999-01-01');
+});
+
+test('a book finished before a challenge opened doesn\'t count, on screen or on the slip', () => {
+  let { r, id, book } = family();
+  const dated = { ...challenge('five-countries'), starts: '2026-12-10' };
+  const settings = { ...site(), challenges: [dated] };
+  r = RC.change.keepSlip(r, id, dated.id);
+  const on = (finished) => RC.change.finishBook(r, book, { minutes: 45, finished });
+  for (const [finished, books, minutes] of [['2026-12-09', 0, 0], ['2026-12-10', 1, 45]]) {
+    const record = on(finished);
+    const sums = RC.progress(record, id, dated);
+    assert.deepEqual([sums.done, sums.books, sums.minutes, sums.dates.length], [books, books, minutes, books]);
+    const slip = RC.readSlip(RC.makeSlip(settings, record, id, dated), settings);
+    assert.deepEqual([slip.books, slip.minutes], [books, minutes]);
+  }
+});
+
 test('one reader\'s books never count for another', () => {
   let { r, id } = family();
   r = RC.change.addReader(r, { name: 'Tom', avatar: '🐸', ageGroup: 'adults' });
@@ -80,6 +142,16 @@ test('a hostile backup can only bring in plain, short, known things', () => {
   assert.deepEqual(record.stamps, [{ code: 'magpie-17', date: '' }]);
   assert.deepEqual([record.current, record.language], ['a1', '']);
   assert.equal(skipped, 9);
+});
+
+test('a backup made before finish dates could be set still opens the same', () => {
+  const old = '{"format":"reading-challenge-backup","version":1,"site":"sampleton","current":"a","language":"","remindedOn":"","savedOn":"2026-12-28","readers":[{"id":"a","name":"Robin","avatar":"🦊","ageGroup":"kids","challenges":["ten-hours"],"slips":{}}],' +
+    '"books":[{"id":"b","reader":"a","title":"Holes","author":"","minutes":50,"challenges":["ten-hours"],"started":"2026-12-20","finished":"2026-12-28"},{"id":"c","reader":"a","title":"Hatchet","author":"","minutes":60,"challenges":[]}],"stamps":[]}';
+  const { record, skipped } = RC.readBackup(old, 'sampleton');
+  assert.equal(skipped, 0);
+  assert.deepEqual(record.books.map((b) => [b.started, b.finished, b.minutes]), [['2026-12-20', '2026-12-28', 50], ['', '', 60]]);
+  assert.equal(RC.progress(record, 'a', challenge('ten-hours')).done, 50);
+  assert.equal(RC.change.finishBook(record, 'c').books[1].finished, RC.today());
 });
 
 test('things that are not backups are refused', () => {
