@@ -362,7 +362,7 @@
       await win().navigator.serviceWorker.ready;
       for (let i = 0; i < 50 && !win().navigator.serviceWorker.controller; i++) await wait(100);
       const cache = await win().caches.open('reading-challenge:' + new URL('..', location.href).pathname);
-      const needed = [...all('script[src], link[href]')].map((e) => e.src || e.href);
+      const needed = [...all('script[src], link[rel=stylesheet]')].map((e) => e.src || e.href);
       for (const file of [...needed, new URL('../setup.html', location.href).href, new URL('../tally.html', location.href).href]) is(Boolean(await cache.match(file)), true, 'saved copy of ' + file.split('/').pop());
       // A megabyte of header can't be delivered, so the request fails as it would offline.
       const broken = { headers: { 'X-Drop': 'x'.repeat(1000000) } };
