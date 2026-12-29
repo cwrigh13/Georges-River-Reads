@@ -1,0 +1,14 @@
+{
+  "name": "open-reading-challenge",
+  "private": true,
+  "version": "1.0.0",
+  "description": "A free reading challenge any library or school can host itself. No accounts, no server, no tracking.",
+  "license": "MIT",
+  "author": "Court Laszlo Wright (https://www.cwrigh13.com/)",
+  "repository": "github:cwrigh13/Georges-River-Reads",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test \"tests/*.test.mjs\"",
+    "start": "node tests/serve.mjs"
+  }
+}

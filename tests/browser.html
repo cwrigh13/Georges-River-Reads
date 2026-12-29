@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Browser checks</title>
+<link rel="stylesheet" href="browser.css">
+</head>
+<body>
+<h1>Browser checks</h1>
+<p>This runs the real app in the frame below, at phone and laptop sizes, and tries to break it. It uses its own storage, so it can't touch a real reading record.</p>
+<p id="summary" role="status">Running</p>
+<ol id="results"></ol>
+<iframe id="frame" title="App under test"></iframe>
+<script src="browser.js"></script>
+</body>
+</html>
