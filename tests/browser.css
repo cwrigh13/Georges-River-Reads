@@ -1,0 +1,4 @@
+body { font: 1rem/1.5 system-ui, sans-serif; margin: 1.5rem; max-width: 80rem; }
+#summary { font-weight: 700; font-size: 1.2rem; }
+.bad { color: #a3171b; font-weight: 700; }
+iframe { border: 1px solid #666; width: 360px; height: 740px; }
