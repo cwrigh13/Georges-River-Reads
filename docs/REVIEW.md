@@ -47,8 +47,8 @@ It was rewritten rather than patched. React, Vite and Tailwind are gone, because
 
 ## How it was tested
 
-- 29 automated checks on the logic and the files.
-- 24 checks in a real Chromium browser, at 320, 390, 768 and 1280 pixels wide, in both languages: saving, reloading, backup and restore, damaged and hostile files, code typed into every kind of field, keyboard position, contrast, target size, sideways scrolling, blocked outside requests, and loading with the network cut.
+- 35 automated checks on the logic and the files.
+- 31 checks in a real Chromium browser, at 320, 390, 768 and 1280 pixels wide, in both languages: saving, reloading, backup and restore, damaged and hostile files, code typed into every kind of field, the path a parent takes from first book to finished challenge, keyboard position, contrast, target size, sideways scrolling, blocked outside requests, and loading with the network cut.
 - A real backup file restored through the browser's own file picker.
 - QR codes in all 15 sizes read back correctly by a separate decoder.
 - The shared-computer timer, run with a simulated clock.
