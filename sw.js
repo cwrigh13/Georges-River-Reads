@@ -34,8 +34,9 @@ async function answer(request) {
   });
   const saved = await cache.match(address);
   if (!saved) return network;
+  const working = network.then((response) => (response.status >= 500 ? saved : response), () => saved);
   const slow = new Promise((resolve) => setTimeout(() => resolve(saved), 4000));
-  return Promise.race([network.catch(() => saved), slow]);
+  return Promise.race([working, slow]);
 }
 
 self.addEventListener('install', (event) => event.waitUntil(install()));

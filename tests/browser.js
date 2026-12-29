@@ -356,6 +356,25 @@
       is(away, []);
     });
 
+    await check('Opens with the network gone', async () => {
+      if (!navigator.serviceWorker) throw new Error('this browser has no offline support here');
+      await open('../index.html');
+      await win().navigator.serviceWorker.ready;
+      for (let i = 0; i < 50 && !win().navigator.serviceWorker.controller; i++) await wait(100);
+      const cache = await win().caches.open('reading-challenge:' + new URL('..', location.href).pathname);
+      const needed = [...all('script[src], link[href]')].map((e) => e.src || e.href);
+      for (const file of [...needed, new URL('../setup.html', location.href).href, new URL('../tally.html', location.href).href]) is(Boolean(await cache.match(file)), true, 'saved copy of ' + file.split('/').pop());
+      // A megabyte of header can't be delivered, so the request fails as it would offline.
+      const broken = { headers: { 'X-Drop': 'x'.repeat(1000000) } };
+      let failed = false;
+      await win().fetch('app/never-saved.js', broken).catch(() => (failed = true));
+      is(failed, true, 'network really broken');
+      for (const page of ['index.html', 'settings.js', 'app/reader.js']) {
+        const answer = await win().fetch(page, broken);
+        is([answer.status, (await answer.text()).length > 200], [200, true], page);
+      }
+    });
+
     await check('Counting page: counts a slip once, updates it, refuses rubbish', async () => {
       await open('tally.html', 1100, 800);
       fill('#codes', window.slipCode + '\n' + window.slipCode + '\nrubbish\n<img src=x onerror=top.hacked=1>');

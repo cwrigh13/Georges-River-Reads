@@ -9,7 +9,9 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const port = Number(process.env.PORT) || 8000;
 
-createServer(async (request, response) => {
+createServer({ maxHeaderSize: 4000000 }, async (request, response) => {
+  // The offline check in browser.js asks for a dropped connection this way.
+  if (request.headers['x-drop']) return request.socket.destroy();
   try {
     const path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
     const file = normalize(join(root, path.endsWith('/') ? path + 'index.html' : path));

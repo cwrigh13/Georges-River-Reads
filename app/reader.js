@@ -24,10 +24,10 @@
     return text.replace(/\{([a-z]+)\}/gi, (all, name) => (values && name in values ? String(values[name]) : all));
   }
   // Counted words: "1 book", "2 books", and languages with more forms than two.
-  function count(key, n) {
+  function count(key, n, values) {
     const rule = new Intl.PluralRules(words().tag).select(n);
     const text = words().text;
-    return t(text[key + '_' + rule] ? key + '_' + rule : key + '_other', { n: n.toLocaleString(words().tag) });
+    return t(text[key + '_' + rule] ? key + '_' + rule : key + '_other', { n: n.toLocaleString(words().tag), ...values });
   }
   const plain = (value) => RC.pick(value, language, settings.languages).text;
   // Words from the settings file, marked with their language if it isn't the page's.
@@ -135,9 +135,7 @@
 
   // Progress drawn as the date-due slip from the back of a library book.
   function meter(c, sums) {
-    const text = c.unit === 'minutes'
-      ? t('progressMinutes', { done: sums.done.toLocaleString(words().tag), goal: c.goal.toLocaleString(words().tag) })
-      : t('progressBooks', { done: sums.done, goal: c.goal });
+    const text = count(c.unit === 'minutes' ? 'progressMinutes' : 'progressBooks', c.goal, { done: sums.done.toLocaleString(words().tag) });
     if (c.unit === 'minutes' || c.goal > 24) {
       return h('div', { class: 'meter' },
         h('progress', { max: c.goal, value: Math.min(sums.done, c.goal), 'aria-label': text }),
@@ -146,7 +144,7 @@
     const cells = [];
     for (let i = 0; i < c.goal; i++) {
       const date = sums.dates[i];
-      cells.push(h('span', { class: date !== undefined ? 'cell stamped' : 'cell' }, date !== undefined && (day(date, { day: 'numeric', month: 'short' }) || '✓')));
+      cells.push(h('span', { class: date !== undefined ? 'cell stamped' : 'cell' }, date !== undefined && h('span', { class: 'ink' }, day(date, { day: 'numeric', month: 'short' }) || '✓')));
     }
     return h('div', { class: 'meter' },
       h('div', { class: 'slip', role: 'img', 'aria-label': text }, cells),
