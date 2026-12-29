@@ -120,6 +120,7 @@ form.card { max-width: 40rem; padding: .3rem 1.2rem 1.2rem; }
 dialog { border: 0; border-top: 6px solid var(--highlight); border-radius: 4px; padding: 1.3rem; width: min(33rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); overflow: auto; color: var(--ink); background: var(--paper); }
 dialog::backdrop { background: rgb(0 0 0 / .6); }
 dialog h2 { margin-bottom: .6rem; }
+dialog p + p, dialog .field + .help { margin-top: .6rem; }
 dialog ul { padding-inline-start: 1.2rem; }
 .qr { display: block; width: min(15rem, 100%); margin: .8rem auto; background: #fff; fill: #000; shape-rendering: crispEdges; }
 .code { font-family: var(--stamp); font-size: .9rem; text-align: center; user-select: all; margin-bottom: .6rem; }

@@ -58,7 +58,7 @@
       countsTowards: '计入：',
       countsNone: '未计入任何挑战。您可以在“编辑”中更改。',
       tooEarly: '这本书在“{title}”于 {date} 开始之前已读完，因此不计入该挑战。',
-      noJoined: '如果想让这本书计入挑战，请先加入一个挑战。',
+      noJoined: '加入挑战时，您可以选择将这本书计入其中。',
       bookAdded: '已添加《{title}》。',
       logTime: '添加时间',
       logTimeNamed: '为《{title}》添加阅读时间',

@@ -61,7 +61,7 @@
       countsTowards: 'Counts towards:',
       countsNone: 'Not counted towards a challenge. You can change that in Edit.',
       tooEarly: 'Finished before {title} opened on {date}, so it doesn\'t count towards it.',
-      noJoined: 'Join a challenge first if you want this book to count towards one.',
+      noJoined: 'When you join a challenge, you can choose to count this book towards it.',
       bookAdded: 'Added {title}.',
       logTime: 'Add time',
       logTimeNamed: 'Add reading time to {title}',
